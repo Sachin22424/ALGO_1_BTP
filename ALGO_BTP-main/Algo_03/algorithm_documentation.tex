@@ -1,0 +1,64 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{float}
+
+\geometry{a4paper, margin=1in}
+
+\title{Multi-Drone Farmland Coverage: Algorithm Explanation}
+\author{Algorithm 3: GOMWC + LERR + $\delta$-Relaxation}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{The Scenario}
+Consider a large agricultural field represented as a grid of discrete cells (the \textit{FarmlandGrid}). A team of autonomous drones is deployed with the objective of surveying every single cell in this grid ($100\%$ coverage).
+
+Each drone has a limited field of view (observation radius) and must coordinate with others to complete the mission efficiently without colliding. The core challenge is: \textbf{How do we coordinate these drones so they spread out effectively, do not crash, and do not get stuck covering the same areas repeatedly?}
+
+Our solution involves three logical layers of behavior.
+
+\section{1. Deciding Where to Go (Greedy Coverage)}
+At any given moment, a drone needs to pick its next destination. The most intuitive approach is to act ``greedily''—to go where the most work is needed.
+
+\begin{itemize}
+    \item \textbf{The Logic:} If a drone is at position $P$, it looks at all reachable nearby points (waypoints).
+    \item \textbf{The Decision:} It calculates a score for each point: ``How many \textit{unvisited} cells will I see if I go there?''
+    \item \textbf{The Adjustment:} It also checks where other drones are. If another drone is already covering an area, our drone subtracts points from that location to avoid redundancy.
+\end{itemize}
+
+This is the \textit{Greedy Overlap-Minimizing Waypoint Coverage (GOMWC)}. It drives the main expansion of the swarm across the field to consume new areas rapidly.
+
+\section{2. Avoiding Collisions (LERR Repulsion)}
+As drones aggressively pursue high-value areas (e.g., a large patch of uncovered land in the center), they naturally tend to cluster together. This creates a risk of collision and inefficiency.
+
+\begin{itemize}
+    \item \textbf{The Situation:} Two drones identify the same rich patch of land and move towards it. They end up critically close to each other.
+    \item \textbf{The Reaction:} To prevent this, we implement a \textit{Locally Exchanged Repulsive Repositioning (LERR)} force.
+    \item \textbf{The Result:} If a neighbor comes within a \textit{safety distance} ($d_{safe}$), a virtual repulsive force pushes them apart. This micro-management happens automatically after every major move, ensuring the formation ``settles'' into a safe configuration before the next greed-driven step.
+\end{itemize}
+
+\section{3. Escaping Deadlocks (The ``Shake'')}
+Eventually, the swarm may face a more complex problem: \textbf{Stagnation}.
+
+\begin{itemize}
+    \item \textbf{The Problem:} Imagine the drones have covered $90\%$ of the field. The remaining $10\%$ is scattered in small pockets. The drones are currently packed in a way where moving to any nearby point causes massive overlap or collisions with neighbors. They are gridlocked—like pebbles jammed in the neck of a jar. The greedy logic fails because no single legal move looks ``good enough.''
+    \item \textbf{The Solution:} When the system detects that coverage has not increased for several steps (stagnation), it triggers a \textbf{$\delta$-Relaxation} (or ``Shake'').
+    \item \textbf{The Action:} Every drone simultaneously shifts its position by a random small amount (up to radius $\delta$), ignoring the usual optimality rules.
+    \item \textbf{The Outcome:} This chaotic jiggle breaks the specific geometric lock the drones were in. After ``shaking'' and letting the repulsion forces settle them back down, the drones often find themselves in a slightly different configuration from which a new path to the uncovered pockets is now visible.
+\end{itemize}
+
+\section{Summary}
+The algorithm works by balancing three forces:
+\begin{enumerate}
+    \item \textbf{Drift} towards valid work (Greedy Waypoint).
+    \item \textbf{Push} away from neighbors (LERR Safety).
+    \item \textbf{Shake} to break deadlocks (Relaxation).
+\end{enumerate}
+
+This ensures that the drones cover the farmland efficiently, safely, and robustly, even in complex environments.
+
+\end{document}
